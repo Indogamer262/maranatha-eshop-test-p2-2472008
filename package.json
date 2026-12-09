@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun run --filter '*' dev",
     "build": "bun run --filter '*' build",
-    "test": "bun test apps/api/tests",
+    "test": "bun test --timeout 30000 apps/api/tests",
     "db:migrate": "bun run --filter api db:migrate",
     "db:seed": "bun run --filter api db:seed"
   },

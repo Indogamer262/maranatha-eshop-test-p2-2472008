@@ -65,6 +65,7 @@ docs/            Spesifikasi desain & rencana implementasi
 ```
 
 Panduan detail untuk kontributor ada di [AGENTS.md](AGENTS.md).
+Panduan lengkap pengujian (peta test, pola penulisan, kontrak error, troubleshooting) ada di [docs/testing.md](docs/testing.md).
 Daftar tugas latihan (testing & CI/CD) ada di [TASK_FOR_YOU.md](TASK_FOR_YOU.md).
 
 ## Menjalankan Test API
@@ -72,9 +73,11 @@ Daftar tugas latihan (testing & CI/CD) ada di [TASK_FOR_YOU.md](TASK_FOR_YOU.md)
 Test butuh database MySQL kedua (port `3308`), sudah disiapkan di docker-compose:
 
 ```bash
-docker compose up -d mysql-test
+docker compose up -d --wait mysql-test
 cd apps/api && bun test
 ```
+
+Detail lengkap cara menjalankan, menambah test baru, dan pemecahan masalah ada di [docs/testing.md](docs/testing.md).
 
 ## Deploy dengan Docker (opsional)
 

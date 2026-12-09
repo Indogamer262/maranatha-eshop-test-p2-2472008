@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { drizzle } from "drizzle-orm/mysql2";
-import { eq, desc } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { eq, desc, inArray, sql } from "drizzle-orm";
 import * as schema from "../db/schema";
 import type { AppDeps } from "./products";
 
@@ -22,6 +21,32 @@ export function adminOrderRoutes(deps: AppDeps): Hono {
       ? await db.select().from(schema.orders).where(where).orderBy(desc(schema.orders.createdAt))
       : await db.select().from(schema.orders).orderBy(desc(schema.orders.createdAt));
 
+    const itemsByOrder = new Map<
+      number,
+      { productName: string; unitPrice: number; qty: number; lineTotal: number }[]
+    >();
+    if (rows.length > 0) {
+      const orderItems = await db
+        .select()
+        .from(schema.orderItems)
+        .where(
+          inArray(
+            schema.orderItems.orderId,
+            rows.map((r) => r.id)
+          )
+        );
+      for (const item of orderItems) {
+        const list = itemsByOrder.get(item.orderId) ?? [];
+        list.push({
+          productName: item.productName,
+          unitPrice: item.unitPrice,
+          qty: item.qty,
+          lineTotal: item.lineTotal,
+        });
+        itemsByOrder.set(item.orderId, list);
+      }
+    }
+
     return c.json({
       items: rows.map((o) => ({
         id: o.id,
@@ -34,6 +59,7 @@ export function adminOrderRoutes(deps: AppDeps): Hono {
         subtotal: o.subtotal,
         shippingFee: o.shippingFee,
         total: o.total,
+        items: itemsByOrder.get(o.id) ?? [],
         createdAt: o.createdAt.toISOString(),
         paidAt: o.paidAt ? o.paidAt.toISOString() : null,
       })),
