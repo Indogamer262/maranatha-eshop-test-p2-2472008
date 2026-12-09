@@ -8,7 +8,7 @@ import { generateOrderCode } from "../lib/order-code";
 import { memberIdFromCookie } from "../lib/member-session";
 import { createOrderSchema } from "shared";
 
-type OrderItem = { productName: string; unitPrice: number; qty: number; lineTotal: number };
+type OrderItem = { productId: number; productName: string; unitPrice: number; qty: number; lineTotal: number };
 
 export function orderRoutes(deps: AppDeps): Hono {
   const db = drizzle(deps.pool, { schema, mode: "default" });
@@ -44,6 +44,7 @@ export function orderRoutes(deps: AppDeps): Hono {
       }
       const lineTotal = product.price * item.qty;
       lineItems.push({
+        productId: product.id,
         productName: product.name,
         unitPrice: product.price,
         qty: item.qty,
@@ -80,7 +81,6 @@ export function orderRoutes(deps: AppDeps): Hono {
         await db.insert(schema.orderItems).values(
           lineItems.map((li) => ({
             orderId,
-            productId: null,
             ...li,
           }))
         );
