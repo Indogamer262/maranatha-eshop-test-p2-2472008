@@ -1,0 +1,23 @@
+name: Test Workflow
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  api:
+    runs-on: debian-latest
+    services:
+      mysql-test:
+        image: mysql:8
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: maranatha_test }
+        ports: ["3308:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: cd apps/api && bun test
