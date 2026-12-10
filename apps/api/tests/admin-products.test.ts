@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import type { RowDataPacket } from "mysql2/promise";
-import { setupTestDb, getTestPool, teardownTestDb } from "./setup";
+import { setupTestDb, getTestPool, teardownTestDb, resetToSeed } from "./setup";
 import { buildApp } from "../src/app";
 import { adminToken, ADMIN_COOKIE } from "../src/lib/auth";
 import { createS3Presigner, type UploadPresigner } from "../src/lib/s3";
@@ -14,6 +14,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await resetToSeed();
   await teardownTestDb();
 });
 
@@ -121,9 +122,41 @@ describe("admin products CRUD", () => {
     const res = await app.request(`/api/admin/products/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ price: 88000, stock: 3, isActive: false }),
+      body: JSON.stringify({
+        name: "Produk Patch Updated",
+        description: "deskripsi baru",
+        price: 88000,
+        stock: 3,
+        imageUrl: "https://images.unsplash.com/photo-updated?w=800",
+      }),
     });
     expect(res.status).toBe(200);
+
+    // nilai baru tampil di list & detail publik sebelum diarsipkan
+    const publicBeforeArchive = (await (await app.request("/api/products")).json()) as {
+      items: { id: number; name: string; description: string; price: number; stock: number; imageUrl: string; isActive: boolean }[];
+    };
+    const updatedPublic = publicBeforeArchive.items.find((p) => p.id === id);
+    expect(updatedPublic).toEqual({
+      id,
+      name: "Produk Patch Updated",
+      description: "deskripsi baru",
+      price: 88000,
+      stock: 3,
+      imageUrl: "https://images.unsplash.com/photo-updated?w=800",
+      isActive: true,
+    });
+    const detailActive = await app.request(`/api/products/${id}`);
+    expect(detailActive.status).toBe(200);
+
+    // arsipkan produk
+    const archiveRes = await app.request(`/api/admin/products/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ isActive: false }),
+    });
+    expect(archiveRes.status).toBe(200);
+
     const [[row]] = await pool.query<(RowDataPacket & { price: number; stock: number; is_active: number })[]>(
       "SELECT price, stock, is_active FROM products WHERE id = ?",
       [id]
@@ -132,11 +165,15 @@ describe("admin products CRUD", () => {
     expect(row!.stock).toBe(3);
     expect(row!.is_active).toBe(0);
 
-    // inaktif hilang dari publik tapi masih di admin
+    // inaktif hilang dari list & detail publik tapi masih di admin
     const publicList = (await (await app.request("/api/products")).json()) as {
       items: { id: number }[];
     };
     expect(publicList.items.some((p) => p.id === id)).toBe(false);
+    const detailArchived = await app.request(`/api/products/${id}`);
+    expect(detailArchived.status).toBe(404);
+    expect(await detailArchived.json()).toEqual({ error: "NOT_FOUND" });
+
     const adminList = (await (
       await app.request("/api/admin/products", { headers: { cookie } })
     ).json()) as { items: { id: number }[] };

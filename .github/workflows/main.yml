@@ -2,22 +2,67 @@ name: Test Workflow
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
 
 jobs:
   api:
-    runs-on: debian-latest
+    runs-on: ubuntu-latest
     services:
       mysql-test:
         image: mysql:8
-        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: maranatha_test }
-        ports: ["3308:3306"]
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: maranatha_test
+        ports:
+          - "3308:3306"
         options: >-
           --health-cmd "mysqladmin ping" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: cd apps/api && bun test
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter api typecheck
+      - run: bun run --filter web check
+      - run: cd apps/api && bun test --timeout 30000
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: maranatha
+        ports:
+          - "3306:3306"
+        options: >-
+          --health-cmd "mysqladmin ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - run: bun install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: bun run db:migrate && bun run db:seed
+      - run: cd apps/web && bunx playwright install --with-deps chromium
+      - run: cd apps/web && bunx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-artifacts
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

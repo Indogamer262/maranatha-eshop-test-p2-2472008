@@ -9,7 +9,9 @@ import { adminProductRoutes } from "./routes/admin-products";
 import { requireAdmin } from "./lib/auth";
 import { createS3Presigner, type UploadPresigner } from "./lib/s3";
 
-export function buildApp(deps: AppDeps & { uploads?: UploadPresigner }): Hono {
+export function buildApp(
+  deps: AppDeps & { uploads?: UploadPresigner; generateOrderCode?: () => string }
+): Hono {
   const app = new Hono();
 
   app.get("/health", (c) => c.json({ ok: true }));
